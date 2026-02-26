@@ -1,19 +1,9 @@
 import 'package:flutter/material.dart';
-import 'main_shell.dart';
+import '../view_models/app_view_model.dart';
 
 class HomeScreen extends StatefulWidget {
-  final List<TaskItem> tasks;
-  final void Function(String text) onAdd;
-  final void Function(int index, bool? value) onToggle;
-  final void Function(int index) onDelete;
-
-  const HomeScreen({
-    super.key,
-    required this.tasks,
-    required this.onAdd,
-    required this.onToggle,
-    required this.onDelete,
-  });
+  final AppViewModel vm;
+  const HomeScreen({super.key, required this.vm});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -22,8 +12,8 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final _controller = TextEditingController();
 
-  void _handleAdd() {
-    widget.onAdd(_controller.text);
+  void _add() {
+    widget.vm.addTask(_controller.text);
     _controller.clear();
     FocusScope.of(context).unfocus();
   }
@@ -36,12 +26,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final tasks = widget.tasks;
+    final vm = widget.vm;
+
+    if (vm.loading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Spisok zada4'),
-      ),
+      appBar: AppBar(title: const Text('Spisok zada4')),
       body: Column(
         children: [
           Padding(
@@ -51,20 +43,22 @@ class _HomeScreenState extends State<HomeScreen> {
                 padding: const EdgeInsets.all(16),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: const [
-                    Icon(Icons.format_quote),
-                    SizedBox(width: 12),
+                  children: [
+                    const Icon(Icons.format_quote),
+                    const SizedBox(width: 12),
                     Expanded(
-                      child: Text(
-                        '«Маленькие шаги каждый день дают большой результат.»',
-                      ),
+                      child: Text(vm.quote ?? 'Загрузка цитаты...'),
+                    ),
+                    IconButton(
+                      onPressed: () => vm.refreshQuote(),
+                      icon: const Icon(Icons.refresh),
+                      tooltip: 'Обновить цитату',
                     ),
                   ],
                 ),
               ),
             ),
           ),
-
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: Row(
@@ -72,37 +66,32 @@ class _HomeScreenState extends State<HomeScreen> {
                 Expanded(
                   child: TextField(
                     controller: _controller,
-                    onSubmitted: (_) => _handleAdd(),
+                    onSubmitted: (_) => _add(),
                     decoration: const InputDecoration(
                       labelText: 'Новая задача',
-                      hintText: 'Введите текст задачи...',
                       border: OutlineInputBorder(),
                     ),
                   ),
                 ),
                 const SizedBox(width: 8),
-                ElevatedButton(
-                  onPressed: _handleAdd,
-                  child: const Text('Добавить'),
-                ),
+                ElevatedButton(onPressed: _add, child: const Text('Добавить')),
               ],
             ),
           ),
-
           Expanded(
-            child: tasks.isEmpty
-                ? const Center(child: Text('Список пуст. Добавьте первую задачу.'))
+            child: vm.tasks.isEmpty
+                ? const Center(child: Text('Список пуст.'))
                 : ListView.separated(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                    itemCount: tasks.length,
+                    itemCount: vm.tasks.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 8),
                     itemBuilder: (context, i) {
-                      final t = tasks[i];
+                      final t = vm.tasks[i];
                       return Card(
                         child: ListTile(
                           leading: Checkbox(
                             value: t.done,
-                            onChanged: (v) => widget.onToggle(i, v),
+                            onChanged: (v) => vm.toggleTask(i, v),
                           ),
                           title: Text(
                             t.title,
@@ -111,9 +100,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
                           trailing: IconButton(
-                            onPressed: () => widget.onDelete(i),
+                            onPressed: () => vm.deleteTask(i),
                             icon: const Icon(Icons.delete_outline),
-                            tooltip: 'Удалить',
                           ),
                         ),
                       );
